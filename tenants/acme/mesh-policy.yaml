@@ -1,0 +1,60 @@
+# Zero trust inside the tenant: deny everything, then allow named callers only.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: default-deny
+  namespace: acme
+spec: {}
+---
+# Public traffic reaches acme-api only through the ingress gateway's mTLS identity.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-gateway-to-api
+  namespace: acme
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: acme-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-ingress/sa/istio-ingress"]
+      to:
+        - operation:
+            ports: ["8080"]
+---
+# Admin port (health and metrics) accepts plaintext so kubelet probes and Prometheus (outside the mesh)
+# can reach it; it serves read-only endpoints and allows GET only.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: admin-port
+  namespace: acme
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: acme
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9090":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-admin-port
+  namespace: acme
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: acme
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports: ["9090"]
+            methods: ["GET"]
+            paths: ["/metrics", "/healthz", "/readyz"]

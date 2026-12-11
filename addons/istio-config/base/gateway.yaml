@@ -1,0 +1,16 @@
+# Single ingress point. Routes are owned by tenants (VirtualServices in acme-deployments).
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: istio-ingress
+spec:
+  selector:
+    istio: ingress
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*/*.acme.localtest.me"

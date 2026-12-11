@@ -1,0 +1,20 @@
+# Tenant scope: only the deployments repo, only the acme namespace, no cluster-scoped objects,
+# and none of the platform-owned guardrails.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: acme
+  namespace: argocd
+spec:
+  description: acme-api and acme-worker
+  sourceRepos:
+    - https://github.com/yashpatilofficial/acme-deployments.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: acme
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: LimitRange }
+    - { group: security.istio.io, kind: PeerAuthentication }
+    - { group: security.istio.io, kind: AuthorizationPolicy }

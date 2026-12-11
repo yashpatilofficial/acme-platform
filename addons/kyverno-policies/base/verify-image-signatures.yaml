@@ -1,0 +1,44 @@
+# Acme images must carry a cosign keyless signature made by the shared container-publish workflow
+# (GitHub OIDC identity, recorded in the public Rekor log).
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+spec:
+  validationActions: [Deny]
+  webhookConfiguration:
+    timeoutSeconds: 30
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, jobs]
+  validationConfigurations:
+    mutateDigest: false   # Argo CD owns the spec; rewriting tags to digests would cause drift
+    verifyDigest: false
+    required: true
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        acme.io/tenant: "true"
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/yashpatilofficial/*"
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/yashpatilofficial/acme-gha-workflows/\.github/workflows/container-publish\.yml@refs/(tags/v1.*|heads/main)$'
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(e, e > 0)"
+      message: Image is not signed by the Acme container-publish workflow.
