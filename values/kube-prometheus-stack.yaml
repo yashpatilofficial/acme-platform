@@ -34,6 +34,16 @@ prometheusOperator:
 prometheus:
   prometheusSpec:
     retention: 3d
+    # Size cap below the volume so a busy period cannot fill it; the oldest blocks go first.
+    retentionSize: 3GB
+    # local-path keeps the data on the k3d node, so metrics survive pod and Docker restarts.
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 4Gi }
     scrapeInterval: 30s
     evaluationInterval: 30s
     # Pick up ServiceMonitors/PodMonitors/rules from every namespace, not just this release.
