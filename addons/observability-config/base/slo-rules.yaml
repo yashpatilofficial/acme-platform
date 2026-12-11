@@ -1,5 +1,6 @@
 # SLO: 99.5% of acme-api requests succeed (non-5xx) over 30 days -> error budget 0.5%.
 # Multi-window, multi-burn-rate alerts (fast: 14.4x over 1h/5m, slow: 6x over 6h/30m).
+# "or vector(0)": with no 5xx at all the numerator has no series, and the ratio must read 0, not "no data".
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -11,13 +12,13 @@ spec:
       interval: 30s
       rules:
         - record: acme:api_error_ratio:rate5m
-          expr: sum(rate(acme_http_requests_total{code=~"5.."}[5m])) / clamp_min(sum(rate(acme_http_requests_total[5m])), 1e-9)
+          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[5m])), 1e-9)
         - record: acme:api_error_ratio:rate30m
-          expr: sum(rate(acme_http_requests_total{code=~"5.."}[30m])) / clamp_min(sum(rate(acme_http_requests_total[30m])), 1e-9)
+          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[30m])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[30m])), 1e-9)
         - record: acme:api_error_ratio:rate1h
-          expr: sum(rate(acme_http_requests_total{code=~"5.."}[1h])) / clamp_min(sum(rate(acme_http_requests_total[1h])), 1e-9)
+          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[1h])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[1h])), 1e-9)
         - record: acme:api_error_ratio:rate6h
-          expr: sum(rate(acme_http_requests_total{code=~"5.."}[6h])) / clamp_min(sum(rate(acme_http_requests_total[6h])), 1e-9)
+          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[6h])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[6h])), 1e-9)
         - record: acme:api_latency_p95:5m
           expr: histogram_quantile(0.95, sum by (le) (rate(acme_http_request_duration_seconds_bucket[5m])))
     - name: acme-api-slo.alerts
@@ -51,7 +52,7 @@ spec:
           annotations:
             summary: acme-worker is {{ $value }} messages behind on item.created
         - alert: AcmeWorkerDeadLetters
-          expr: sum(increase(acme_worker_events_total{result="dlq"}[15m])) > 0
+          expr: sum(increase(acme_worker_events_total{result="dead_lettered"}[15m])) > 0
           labels: { severity: ticket, service: acme-worker }
           annotations:
             summary: acme-worker dead-lettered {{ $value }} events in 15m; inspect item.dlq
