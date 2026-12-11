@@ -25,7 +25,7 @@ wait:            ## block until every Application is Synced/Healthy (max 20 min)
 
 grafana:
 	@echo "admin password: $$(kubectl --context $(CONTEXT) -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d)"
-	kubectl --context $(CONTEXT) -n monitoring port-forward svc/kps-grafana 3000:80
+	kubectl --context $(CONTEXT) -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
 
 argocd-ui:
 	@echo "admin password: $$(kubectl --context $(CONTEXT) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
