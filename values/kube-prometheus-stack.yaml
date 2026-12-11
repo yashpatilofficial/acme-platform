@@ -52,9 +52,11 @@ grafana:
     existingSecret: grafana-admin       # created by scripts/bootstrap.sh, never committed
     userKey: admin-user
     passwordKey: admin-password
+  # The chart derives GOMEMLIMIT (90%) from this limit; Grafana 13 needs ~350Mi at start-up and
+  # spins in garbage collection below that instead of failing fast.
   resources:
-    requests: { cpu: 20m, memory: 96Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }
   sidecar:
     dashboards:
       enabled: true
