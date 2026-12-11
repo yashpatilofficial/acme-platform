@@ -5,6 +5,11 @@ crds:
     enabled: false
 defaultRules:
   create: true
+  disabled:
+    # node-exporter inside k3d/Docker Desktop cannot read the host's NTP state and always fires this.
+    # EKS nodes sync with the Amazon Time Sync Service; re-enable when this values file targets real nodes.
+    NodeClockNotSynchronising: true
+    NodeClockSkewDetected: true
   rules:
     etcd: false
     kubeScheduler: false
