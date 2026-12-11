@@ -45,3 +45,30 @@ spec:
   endpoints:
     - port: http-monitoring
       interval: 30s
+---
+# Gateways carry no sidecar tlsMode label, so they need their own monitor. Gives client-side
+# (reporter="source") metrics: what users actually saw at the edge, including canary splits.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: gateway-stats
+  namespace: istio-system
+spec:
+  namespaceSelector:
+    matchNames: [istio-ingress]
+  selector:
+    matchLabels:
+      istio: ingress
+  podMetricsEndpoints:
+    - path: /stats/prometheus
+      interval: 30s
+      relabelings:
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_ip]
+          regex: (.+)
+          replacement: $1:15090
+          targetLabel: __address__
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: namespace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: pod
