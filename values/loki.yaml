@@ -43,6 +43,13 @@ singleBinary:
     limits: { memory: 512Mi }
   persistence:
     enabled: false
+  # Chunks and index live in S3; the compactor and WAL only need scratch space.
+  extraVolumes:
+    - name: data
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: data
+      mountPath: /var/loki
 read: { replicas: 0 }
 write: { replicas: 0 }
 backend: { replicas: 0 }
