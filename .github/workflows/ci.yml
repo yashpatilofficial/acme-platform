@@ -1,0 +1,42 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  manifests:
+    uses: yashpatilofficial/acme-gha-workflows/.github/workflows/k8s-validate.yml@v1
+    with:
+      overlays: >-
+        ["addons/istio-config/base","addons/external-secrets-config/overlays/dev",
+         "addons/kyverno-policies/base","addons/observability-config/base","apps","tenants"]
+
+  policy-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: kyverno test
+        run: |
+          curl -sSL https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_x86_64.tar.gz | tar xz kyverno
+          ./kyverno test addons/kyverno-policies/tests
+
+  # Argo CD renders the charts in-cluster; CI renders them the same way to catch bad values before merge.
+  helm-charts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.17.1
+      - name: template and schema-check
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | sudo tar xz -C /usr/local/bin kubeconform
+          ./scripts/template.sh /tmp/charts
+          kubeconform -strict -summary -kubernetes-version 1.34.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -skip CustomResourceDefinition /tmp/charts/*.yaml

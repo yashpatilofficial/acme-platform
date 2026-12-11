@@ -1,0 +1,24 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-mesh-injection
+  annotations:
+    policies.kyverno.io/title: Tenant namespaces join the mesh
+    policies.kyverno.io/description: A tenant namespace without sidecar injection would bypass mTLS and AuthorizationPolicies.
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    objectSelector:
+      matchLabels:
+        acme.io/tenant: "true"
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+  validations:
+    - expression: "object.metadata.?labels['istio-injection'].orValue('') == 'enabled'"
+      message: Tenant namespaces must set istio-injection=enabled.

@@ -1,0 +1,23 @@
+# Platform-owned limits for the tenant; the tenant's own repo cannot change these.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: acme
+  namespace: acme
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 6Gi
+    pods: "30"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: acme
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 10m, memory: 32Mi }
+      default: { memory: 128Mi }

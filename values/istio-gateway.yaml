@@ -1,0 +1,13 @@
+name: istio-ingress
+autoscaling:
+  enabled: false
+replicaCount: 1
+service:
+  type: LoadBalancer                  # k3d's service LB maps it to localhost:8080
+  ports:
+    - name: http2
+      port: 80
+      targetPort: 80
+resources:
+  requests: { cpu: 20m, memory: 48Mi }
+  limits: { memory: 256Mi }

@@ -1,0 +1,18 @@
+# Provisioned into Grafana by the dashboard sidecar; edit here, not in the UI.
+{
+ "apiVersion": "v1",
+ "kind": "ConfigMap",
+ "metadata": {
+  "name": "dashboard-event-pipeline",
+  "namespace": "monitoring",
+  "labels": {
+   "grafana_dashboard": "1"
+  },
+  "annotations": {
+   "grafana_folder": "Acme"
+  }
+ },
+ "data": {
+  "event-pipeline.json": "{\n \"uid\": \"acme-kafka\",\n \"title\": \"Acme / Event pipeline\",\n \"schemaVersion\": 39,\n \"time\": {\n  \"from\": \"now-1h\",\n  \"to\": \"now\"\n },\n \"refresh\": \"30s\",\n \"tags\": [\n  \"acme\"\n ],\n \"panels\": [\n  {\n   \"id\": 1,\n   \"type\": \"timeseries\",\n   \"title\": \"Consumer lag (item.created, acme-worker)\",\n   \"gridPos\": {\n    \"x\": 0,\n    \"y\": 0,\n    \"w\": 12,\n    \"h\": 8\n   },\n   \"datasource\": {\n    \"type\": \"prometheus\",\n    \"uid\": \"prometheus\"\n   },\n   \"fieldConfig\": {\n    \"defaults\": {\n     \"unit\": \"short\"\n    },\n    \"overrides\": []\n   },\n   \"targets\": [\n    {\n     \"refId\": \"A\",\n     \"expr\": \"max by (partition) (acme_worker_consumer_lag)\",\n     \"legendFormat\": \"partition {{partition}}\"\n    }\n   ]\n  },\n  {\n   \"id\": 2,\n   \"type\": \"timeseries\",\n   \"title\": \"Worker results\",\n   \"gridPos\": {\n    \"x\": 12,\n    \"y\": 0,\n    \"w\": 12,\n    \"h\": 8\n   },\n   \"datasource\": {\n    \"type\": \"prometheus\",\n    \"uid\": \"prometheus\"\n   },\n   \"fieldConfig\": {\n    \"defaults\": {\n     \"unit\": \"ops\"\n    },\n    \"overrides\": []\n   },\n   \"targets\": [\n    {\n     \"refId\": \"A\",\n     \"expr\": \"sum by (result) (rate(acme_worker_events_total[5m]))\",\n     \"legendFormat\": \"{{result}}\"\n    }\n   ]\n  },\n  {\n   \"id\": 3,\n   \"type\": \"timeseries\",\n   \"title\": \"Publish failures (api)\",\n   \"gridPos\": {\n    \"x\": 0,\n    \"y\": 8,\n    \"w\": 12,\n    \"h\": 8\n   },\n   \"datasource\": {\n    \"type\": \"prometheus\",\n    \"uid\": \"prometheus\"\n   },\n   \"fieldConfig\": {\n    \"defaults\": {\n     \"unit\": \"ops\"\n    },\n    \"overrides\": []\n   },\n   \"targets\": [\n    {\n     \"refId\": \"A\",\n     \"expr\": \"sum(rate(acme_event_publish_failures_total[5m]))\",\n     \"legendFormat\": \"failures/s\"\n    }\n   ]\n  },\n  {\n   \"id\": 4,\n   \"type\": \"logs\",\n   \"title\": \"Dead-letter log lines\",\n   \"gridPos\": {\n    \"x\": 12,\n    \"y\": 8,\n    \"w\": 12,\n    \"h\": 8\n   },\n   \"datasource\": {\n    \"type\": \"loki\",\n    \"uid\": \"loki\"\n   },\n   \"targets\": [\n    {\n     \"refId\": \"A\",\n     \"expr\": \"{namespace=\\\"acme\\\", app=\\\"acme-worker\\\"} |= \\\"dead-lettered\\\"\"\n    }\n   ]\n  }\n ]\n}"
+ }
+}

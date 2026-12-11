@@ -1,0 +1,62 @@
+# SLO: 99.5% of acme-api requests succeed (non-5xx) over 30 days -> error budget 0.5%.
+# Multi-window, multi-burn-rate alerts (fast: 14.4x over 1h/5m, slow: 6x over 6h/30m).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: acme-slo
+  namespace: monitoring
+spec:
+  groups:
+    - name: acme-api-slo.recording
+      interval: 30s
+      rules:
+        - record: acme:api_error_ratio:rate5m
+          expr: sum(rate(acme_http_requests_total{code=~"5.."}[5m])) / clamp_min(sum(rate(acme_http_requests_total[5m])), 1e-9)
+        - record: acme:api_error_ratio:rate30m
+          expr: sum(rate(acme_http_requests_total{code=~"5.."}[30m])) / clamp_min(sum(rate(acme_http_requests_total[30m])), 1e-9)
+        - record: acme:api_error_ratio:rate1h
+          expr: sum(rate(acme_http_requests_total{code=~"5.."}[1h])) / clamp_min(sum(rate(acme_http_requests_total[1h])), 1e-9)
+        - record: acme:api_error_ratio:rate6h
+          expr: sum(rate(acme_http_requests_total{code=~"5.."}[6h])) / clamp_min(sum(rate(acme_http_requests_total[6h])), 1e-9)
+        - record: acme:api_latency_p95:5m
+          expr: histogram_quantile(0.95, sum by (le) (rate(acme_http_request_duration_seconds_bucket[5m])))
+    - name: acme-api-slo.alerts
+      rules:
+        - alert: AcmeApiErrorBudgetFastBurn
+          expr: acme:api_error_ratio:rate1h > (14.4 * 0.005) and acme:api_error_ratio:rate5m > (14.4 * 0.005)
+          for: 2m
+          labels: { severity: page, service: acme-api }
+          annotations:
+            summary: acme-api is burning its 30-day error budget 14x too fast
+            runbook_url: https://github.com/yashpatilofficial/acme-infrastructure/blob/main/docs/runbooks/slo-burn.md
+        - alert: AcmeApiErrorBudgetSlowBurn
+          expr: acme:api_error_ratio:rate6h > (6 * 0.005) and acme:api_error_ratio:rate30m > (6 * 0.005)
+          for: 15m
+          labels: { severity: ticket, service: acme-api }
+          annotations:
+            summary: acme-api is burning its 30-day error budget 6x too fast
+            runbook_url: https://github.com/yashpatilofficial/acme-infrastructure/blob/main/docs/runbooks/slo-burn.md
+        - alert: AcmeApiLatencyHigh
+          expr: acme:api_latency_p95:5m > 0.5
+          for: 10m
+          labels: { severity: ticket, service: acme-api }
+          annotations:
+            summary: acme-api p95 latency above 500ms
+    - name: acme-worker.alerts
+      rules:
+        - alert: AcmeWorkerConsumerLagHigh
+          expr: max(acme_worker_consumer_lag) > 1000
+          for: 10m
+          labels: { severity: ticket, service: acme-worker }
+          annotations:
+            summary: acme-worker is {{ $value }} messages behind on item.created
+        - alert: AcmeWorkerDeadLetters
+          expr: sum(increase(acme_worker_events_total{result="dlq"}[15m])) > 0
+          labels: { severity: ticket, service: acme-worker }
+          annotations:
+            summary: acme-worker dead-lettered {{ $value }} events in 15m; inspect item.dlq
+        - alert: AcmeEventPublishFailures
+          expr: sum(increase(acme_event_publish_failures_total[10m])) > 0
+          labels: { severity: ticket, service: acme-api }
+          annotations:
+            summary: acme-api failed to publish item.created events

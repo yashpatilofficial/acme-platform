@@ -1,0 +1,22 @@
+# Platform team scope: anything from this repo, anywhere in the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Cluster add-ons owned by the platform team
+  sourceRepos:
+    - https://github.com/yashpatilofficial/acme-platform.git
+    - https://argoproj.github.io/argo-helm
+    - https://prometheus-community.github.io/helm-charts
+    - https://charts.external-secrets.io
+    - https://kyverno.github.io/kyverno/
+    - https://grafana.github.io/helm-charts
+    - gcr.io/istio-release/charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
