@@ -72,3 +72,34 @@ spec:
           targetLabel: namespace
         - sourceLabels: [__meta_kubernetes_pod_name]
           targetLabel: pod
+---
+# The certificate expiry gauge lives on the istio-agent port, not Envoy's. Only that metric is kept, so
+# nothing from the Envoy monitors above is counted twice.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: istio-agent
+  namespace: istio-system
+spec:
+  namespaceSelector:
+    any: true
+  selector:
+    matchExpressions:
+      - key: service.istio.io/canonical-name
+        operator: Exists
+  podMetricsEndpoints:
+    - path: /metrics
+      interval: 60s
+      relabelings:
+        - action: keep
+          sourceLabels: [__meta_kubernetes_pod_container_name]
+          regex: istio-proxy
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_ip]
+          regex: (.+)
+          replacement: $1:15020
+          targetLabel: __address__
+      metricRelabelings:
+        - action: keep
+          sourceLabels: [__name__]
+          regex: istio_agent_cert_expiry_seconds
