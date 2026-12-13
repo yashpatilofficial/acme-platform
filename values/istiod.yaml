@@ -11,6 +11,12 @@ meshConfig:
     mode: ALLOW_ANY                   # Postgres/Kafka/AWS APIs live outside the mesh
   defaultConfig:
     holdApplicationUntilProxyStarts: true
+    proxyMetadata:
+      # The renewal timer stops while a laptop sleeps, but expiry does not. With the defaults (24h, renew
+      # at half-life) certificates expired first. Renew after ~14h awake, with weeks of margin.
+      # On nodes that never sleep, remove both and keep Istio's 24h certificates.
+      SECRET_TTL: 720h
+      SECRET_GRACE_PERIOD_RATIO: "0.98"
 global:
   proxy:
     resources:
