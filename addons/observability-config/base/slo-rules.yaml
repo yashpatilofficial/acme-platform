@@ -1,4 +1,5 @@
 # SLO: 99.5% of acme-api requests succeed (non-5xx) over 30 days -> error budget 0.5%.
+# Measured at the ingress gateway: requests that never reach the app count as failures too.
 # Multi-window, multi-burn-rate alerts (fast: 14.4x over 1h/5m, slow: 6x over 6h/30m).
 # "or vector(0)": with no 5xx at all the numerator has no series, and the ratio must read 0, not "no data".
 apiVersion: monitoring.coreos.com/v1
@@ -12,13 +13,13 @@ spec:
       interval: 30s
       rules:
         - record: acme:api_error_ratio:rate5m
-          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[5m])), 1e-9)
+          expr: (sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api",response_code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api"}[5m])), 1e-9)
         - record: acme:api_error_ratio:rate30m
-          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[30m])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[30m])), 1e-9)
+          expr: (sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api",response_code=~"5.."}[30m])) or vector(0)) / clamp_min(sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api"}[30m])), 1e-9)
         - record: acme:api_error_ratio:rate1h
-          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[1h])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[1h])), 1e-9)
+          expr: (sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api",response_code=~"5.."}[1h])) or vector(0)) / clamp_min(sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api"}[1h])), 1e-9)
         - record: acme:api_error_ratio:rate6h
-          expr: (sum(rate(acme_http_requests_total{code=~"5.."}[6h])) or vector(0)) / clamp_min(sum(rate(acme_http_requests_total[6h])), 1e-9)
+          expr: (sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api",response_code=~"5.."}[6h])) or vector(0)) / clamp_min(sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingress",destination_service_name="acme-api"}[6h])), 1e-9)
         - record: acme:api_latency_p95:5m
           expr: histogram_quantile(0.95, sum by (le) (rate(acme_http_request_duration_seconds_bucket[5m])))
     - name: acme-api-slo.alerts
@@ -61,3 +62,18 @@ spec:
           labels: { severity: ticket, service: acme-api }
           annotations:
             summary: acme-api failed to publish item.created events
+    - name: mesh-certificates.alerts
+      rules:
+        - alert: MeshCertificateExpiringSoon
+          expr: min by (namespace, pod) (istio_agent_cert_expiry_seconds) < 3 * 86400
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} mesh certificate expires in {{ $value | humanizeDuration }}; mTLS to it fails after that"
+            description: Renewal is not working. Check istiod, then restart the workload to get a new certificate.
+        - alert: MeshCertificateMetricMissing
+          expr: absent(istio_agent_cert_expiry_seconds)
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: No mesh certificate expiry data, so an expiry would go unnoticed
